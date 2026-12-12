@@ -1,0 +1,35 @@
+{
+  "id": "/",
+  "name": "SAGE · Sistema de Asignación y Gestión Escolar",
+  "short_name": "SAGE",
+  "description": "Consulta tu horario de clases: qué clase tienes ahora, cuál sigue, grupo y salón.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "/?origen=app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ver la semana",
+      "short_name": "Semana",
+      "url": "/?vista=semana",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Agregar clase",
+      "short_name": "Nueva clase",
+      "url": "/?accion=nueva",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}
