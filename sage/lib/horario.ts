@@ -1,4 +1,4 @@
-import type { Clase, Dia } from "./tipos";
+import type { Clase, DatosClase, Dia } from "./tipos";
 import {
   NOMBRES_DIA,
   aMinutos,
@@ -77,7 +77,7 @@ export function avance(c: Clase, ahora: Date): { porcentaje: number; restantes: 
 }
 
 /** Devuelve la clase con la que se empalma el candidato (mismo día y horas cruzadas). */
-export function buscarEmpalme(clases: Clase[], cand: Omit<Clase, "id">, ignorarId?: string): Clase | undefined {
+export function buscarEmpalme(clases: Clase[], cand: DatosClase, ignorarId?: string): Clase | undefined {
   const a = aMinutos(cand.inicio);
   const b = aMinutos(cand.fin);
   return clases.find(

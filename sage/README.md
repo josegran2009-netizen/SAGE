@@ -8,7 +8,9 @@ Página web (PWA) para que cada maestro consulte su horario:
 - Controles para cambiar de día y para avanzar o regresar entre semanas, con botón **Hoy** para volver.
 - Se instala desde el navegador y se abre en su propia ventana, como app. **Funciona sin internet** después de abrirla una vez.
 
-Al abrirla por primera vez carga un **horario de ejemplo**. Puedes borrarlo o restablecerlo desde **Ajustes**.
+Cada maestro **inicia sesión con su correo @ucol.mx**, elige su nombre una sola vez y la app le muestra **solo sus clases**. Los datos viven en **Supabase**; el celular guarda una copia para consultarla sin internet.
+
+> 👉 Para configurar Supabase y publicar esta versión sigue **PASOS-ETAPA-1.md**.
 
 ---
 
@@ -23,7 +25,9 @@ Al abrirla por primera vez carga un **horario de ejemplo**. Puedes borrarlo o re
 
 ## 2. Ejecutarlo en tu computadora
 
-Abre PowerShell **dentro de la carpeta `sage`** (la que tiene `package.json`) y corre:
+Primero copia `.env.local.example` como `.env.local` y pega ahí la URL y la llave de tu proyecto de Supabase.
+
+Luego abre PowerShell **dentro de la carpeta `sage`** (la que tiene `package.json`) y corre:
 
 ```powershell
 npm install
@@ -89,7 +93,9 @@ sage/
 │   ├── VistaClases.tsx     ← lista de todas las clases con editar/eliminar
 │   ├── FormularioClase.tsx ← agregar / editar una clase (valida horas y empalmes)
 │   ├── DetalleClase.tsx    ← ventana con los datos de una clase
-│   ├── PanelAjustes.tsx    ← nombre, mostrar sábado, instalar, restablecer datos
+│   ├── PanelAjustes.tsx    ← cuenta, mostrar sábado, instalar, cerrar sesión
+│   ├── PantallaAcceso.tsx  ← iniciar sesión / crear cuenta (solo @ucol.mx)
+│   ├── ElegirMaestro.tsx   ← "¿Qué maestro eres?" (solo la primera vez)
 │   ├── Navegacion.tsx      ← flechas de semana, botones de día y etiquetas
 │   ├── Hoja.tsx            ← ventana emergente (hoja inferior en celular)
 │   └── Iconos.tsx          ← íconos SVG y logotipo
@@ -97,32 +103,38 @@ sage/
 │   ├── tipos.ts            ← tipos: Clase, Dia, Ajustes
 │   ├── fechas.ts           ← utilidades de fechas y horas en español
 │   ├── horario.ts          ← lógica: clase actual, siguiente, empalmes
-│   ├── useHorario.ts       ← guarda y lee las clases (localStorage)
+│   ├── supabase.ts         ← conexión a Supabase y mensajes de error en español
+│   ├── useSesion.ts        ← sesión del maestro y qué maestro es
+│   ├── useHorario.ts       ← lee y guarda SUS clases en Supabase (+ copia sin internet)
 │   ├── usePWA.ts           ← registra el service worker y el botón Instalar
-│   ├── datosEjemplo.ts     ← horario de ejemplo
 │   └── colores.ts          ← color suave para cada materia
 ├── public/
 │   ├── manifest.webmanifest← datos de la app instalable (nombre, íconos, colores)
 │   ├── sw.js               ← service worker (modo sin conexión)
 │   ├── favicon.ico
 │   └── icons/              ← íconos de la app (192, 512, maskable, Apple)
+├── supabase/
+│   ├── 01_tablas.sql       ← tablas, permisos (RLS), regla @ucol.mx y funciones
+│   └── 02_datos_ejemplo.sql← 5 maestros ficticios con sus horarios
 ├── scripts/iconos/         ← SVG originales de los íconos
+├── .env.local.example      ← plantilla de variables de Supabase
 ├── next.config.ts          ← exportación estática (genera la carpeta out/)
 ├── vercel.json             ← evita que el navegador guarde una versión vieja de sw.js
 └── package.json
 ```
 
-**Tecnologías:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4. La app se exporta como sitio estático, así que no necesita servidor ni base de datos.
+**Tecnologías:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase (Auth + Postgres). La app se exporta como sitio estático y habla directo con Supabase desde el navegador.
 
 ## 6. Dónde se guardan los datos
 
-Las clases se guardan en el **navegador del dispositivo** (`localStorage`). Por eso funciona sin internet, pero cada dispositivo tiene su propio horario. Si borras los datos del navegador, se pierden.
-
-Toda la lectura y escritura está en `lib/useHorario.ts`. Cuando quieras que el horario se sincronice entre dispositivos (o que la coordinación asigne horarios), solo hay que cambiar ese archivo para usar una base de datos como Supabase; las pantallas no cambian.
+- **Supabase** guarda los maestros (`maestros`) y sus clases (`clases`).
+- **Permisos (RLS):** cualquier maestro con sesión puede *ver* todos los horarios, pero solo puede agregar, editar o borrar **los suyos**. Aunque alguien modifique la página, la base de datos lo bloquea.
+- **Solo @ucol.mx:** la página lo valida y además la base de datos rechaza cualquier otro dominio.
+- **Sin internet:** el celular guarda una copia del horario del maestro y su sesión, así que puede consultarlo sin señal. Para editar sí necesita internet.
 
 ## 7. Personalizar
 
-- **Horario de ejemplo:** edita `lib/datosEjemplo.ts`. Para verlo, en la app ve a **Ajustes → Restablecer horario de ejemplo**.
+- **Horario de ejemplo:** está en `supabase/02_datos_ejemplo.sql`. Cuando cargues los horarios reales, ya no lo vuelvas a correr.
 - **Color de acento:** cambia los valores `--color-acento-*` en `app/globals.css`.
 - **Duración sugerida al agregar clase (50 min):** `DURACION_SUGERIDA` en `components/FormularioClase.tsx`.
 - **Si modificas `public/sw.js`:** cambia `const VERSION = "sage-v1"` a `"sage-v2"` para que los celulares descarguen la versión nueva y borren la vieja.

@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Clase, Dia } from "@/lib/tipos";
+import type { Clase, DatosClase, Dia } from "@/lib/tipos";
 import { CORTOS_DIA, aMinutos, aTexto, duracion, hora } from "@/lib/fechas";
 import { buscarEmpalme, valoresUnicos } from "@/lib/horario";
-import { nuevoId } from "@/lib/useHorario";
 
 interface Props {
   inicial?: Clase;
   diaInicial?: Dia;
   clases: Clase[];
   dias: Dia[];
-  onGuardar: (c: Clase) => void;
+  /** Devuelve null si se guardó, o el mensaje de error */
+  onGuardar: (datos: DatosClase) => Promise<string | null>;
   onCancelar: () => void;
 }
 
@@ -26,6 +26,7 @@ export default function FormularioClase({ inicial, diaInicial, clases, dias, onG
   const [fin, setFin] = useState(inicial?.fin ?? aTexto(7 * 60 + DURACION_SUGERIDA));
   const [finTocado, setFinTocado] = useState(Boolean(inicial));
   const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
 
   // Si el día de la clase es sábado pero está oculto, igual lo mostramos para no perderlo
   const opcionesDia: Dia[] = dias.includes(dia) ? dias : [...dias, dia];
@@ -39,9 +40,9 @@ export default function FormularioClase({ inicial, diaInicial, clases, dias, onG
     }
   }
 
-  function enviar(e: React.FormEvent) {
+  async function enviar(e: React.FormEvent) {
     e.preventDefault();
-    const datos = { materia: materia.trim(), grupo: grupo.trim(), salon: salon.trim(), dia, inicio, fin };
+    const datos: DatosClase = { materia: materia.trim(), grupo: grupo.trim(), salon: salon.trim(), dia, inicio, fin };
     if (!datos.materia || !datos.grupo || !datos.salon || !inicio || !fin) {
       setError("Completa materia, grupo, salón y horario.");
       return;
@@ -55,7 +56,11 @@ export default function FormularioClase({ inicial, diaInicial, clases, dias, onG
       setError(`Se empalma con ${choque.materia} (${choque.grupo}) de ${hora(choque.inicio)} a ${hora(choque.fin)}.`);
       return;
     }
-    onGuardar({ id: inicial?.id ?? nuevoId(), ...datos });
+    setError("");
+    setGuardando(true);
+    const problema = await onGuardar(datos);
+    setGuardando(false);
+    if (problema) setError(problema);
   }
 
   return (
@@ -146,8 +151,12 @@ export default function FormularioClase({ inicial, diaInicial, clases, dias, onG
         <button type="button" onClick={onCancelar} className="h-11 flex-1 rounded-full border border-slate-200 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
           Cancelar
         </button>
-        <button type="submit" className="h-11 flex-[1.4] rounded-full bg-acento-600 text-sm font-medium text-white shadow-sm shadow-acento-600/25 transition hover:bg-acento-700">
-          {inicial ? "Guardar cambios" : "Agregar clase"}
+        <button
+          type="submit"
+          disabled={guardando}
+          className="h-11 flex-[1.4] rounded-full bg-acento-600 text-sm font-medium text-white shadow-sm shadow-acento-600/25 transition hover:bg-acento-700 disabled:opacity-60"
+        >
+          {guardando ? "Guardando…" : inicial ? "Guardar cambios" : "Agregar clase"}
         </button>
       </div>
     </form>

@@ -5,43 +5,47 @@ import type { Ajustes } from "@/lib/tipos";
 import { IconoCompartir, IconoInstalar } from "./Iconos";
 
 interface Props {
+  nombre: string;
+  correo: string;
   ajustes: Ajustes;
   onCambiar: (a: Partial<Ajustes>) => void;
   puedeInstalar: boolean;
   instalada: boolean;
   onInstalar: () => void;
-  onRestablecer: () => void;
-  onBorrarTodo: () => void;
+  onCerrarSesion: () => void;
+  onNoSoyYo: () => void;
+  soloLectura: boolean;
 }
 
-export default function PanelAjustes({ ajustes, onCambiar, puedeInstalar, instalada, onInstalar, onRestablecer, onBorrarTodo }: Props) {
-  const [confirmar, setConfirmar] = useState<"ejemplo" | "borrar" | null>(null);
+export default function PanelAjustes(props: Props) {
+  const { nombre, correo, ajustes, onCambiar, puedeInstalar, instalada, onInstalar, onCerrarSesion, onNoSoyYo, soloLectura } = props;
+  const [confirmar, setConfirmar] = useState<"salir" | "noSoyYo" | null>(null);
   const esIOS = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const iniciales = nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
 
   return (
     <div className="space-y-6 pb-1">
-      <section>
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-medium text-slate-600">Tu nombre</span>
-          <input
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-base outline-none transition placeholder:text-slate-400 focus:border-acento-300 focus:bg-white focus:ring-4 focus:ring-acento-100"
-            value={ajustes.nombre}
-            onChange={(e) => onCambiar({ nombre: e.target.value })}
-            placeholder="Ej. Mtra. Laura Méndez"
-            autoComplete="name"
-          />
-          <span className="mt-1 block text-xs text-slate-500">Aparece en el saludo de la pantalla principal.</span>
-        </label>
-
-        <label className="mt-4 flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200/80 px-4 py-3">
-          <span>
-            <span className="block text-[15px] font-medium text-slate-800">Mostrar sábado</span>
-            <span className="block text-xs text-slate-500">Útil si das clases en fin de semana.</span>
-          </span>
-          <input type="checkbox" className="peer sr-only" checked={ajustes.mostrarSabado} onChange={(e) => onCambiar({ mostrarSabado: e.target.checked })} />
-          <span className="relative h-6 w-11 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-acento-600 peer-focus-visible:ring-4 peer-focus-visible:ring-acento-100 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
-        </label>
+      <section className="flex items-center gap-3 rounded-2xl bg-slate-50 p-4">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-acento-100 text-sm font-semibold text-acento-700">{iniciales || "?"}</span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-900">{nombre}</p>
+          <p className="truncate text-sm text-slate-500">{correo}</p>
+        </div>
       </section>
+
+      <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl border border-slate-200/80 px-4 py-3">
+        <span>
+          <span className="block text-[15px] font-medium text-slate-800">Mostrar sábado</span>
+          <span className="block text-xs text-slate-500">Útil si das clases en fin de semana.</span>
+        </span>
+        <input type="checkbox" className="peer sr-only" checked={ajustes.mostrarSabado} onChange={(e) => onCambiar({ mostrarSabado: e.target.checked })} />
+        <span className="relative h-6 w-11 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-acento-600 peer-focus-visible:ring-4 peer-focus-visible:ring-acento-100 after:absolute after:left-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
+      </label>
 
       <section>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Instalar en el celular</h3>
@@ -73,42 +77,41 @@ export default function PanelAjustes({ ajustes, onCambiar, puedeInstalar, instal
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Datos</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Cuenta</h3>
         <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80">
-          <AccionDatos
-            titulo="Restablecer horario de ejemplo"
-            texto="Reemplaza tus clases por las de ejemplo."
-            confirmando={confirmar === "ejemplo"}
-            onPedir={() => setConfirmar("ejemplo")}
+          <Accion
+            titulo="No soy este maestro"
+            texto={confirmar === "noSoyYo" ? "Tu cuenta dejará de estar ligada a este nombre. ¿Continuar?" : "Elige otro nombre de la lista."}
+            boton="Cambiar"
+            deshabilitado={soloLectura}
+            confirmando={confirmar === "noSoyYo"}
+            onPedir={() => setConfirmar("noSoyYo")}
             onCancelar={() => setConfirmar(null)}
-            onConfirmar={() => {
-              onRestablecer();
-              setConfirmar(null);
-            }}
+            onConfirmar={onNoSoyYo}
           />
-          <AccionDatos
-            titulo="Borrar todas las clases"
-            texto="Empieza con un horario vacío."
+          <Accion
+            titulo="Cerrar sesión"
+            texto={confirmar === "salir" ? "Necesitarás internet para volver a entrar. ¿Salir?" : "Salir de tu cuenta en este dispositivo."}
+            boton="Salir"
             peligro
-            confirmando={confirmar === "borrar"}
-            onPedir={() => setConfirmar("borrar")}
+            confirmando={confirmar === "salir"}
+            onPedir={() => setConfirmar("salir")}
             onCancelar={() => setConfirmar(null)}
-            onConfirmar={() => {
-              onBorrarTodo();
-              setConfirmar(null);
-            }}
+            onConfirmar={onCerrarSesion}
           />
         </div>
-        <p className="mt-3 text-xs text-slate-400">Tu horario se guarda solo en este dispositivo. SAGE v1.0</p>
+        <p className="mt-3 text-xs text-slate-400">SAGE v2.0 · Tus clases se guardan en la nube y en este dispositivo.</p>
       </section>
     </div>
   );
 }
 
-function AccionDatos(props: {
+function Accion(props: {
   titulo: string;
   texto: string;
+  boton: string;
   peligro?: boolean;
+  deshabilitado?: boolean;
   confirmando: boolean;
   onPedir: () => void;
   onCancelar: () => void;
@@ -118,7 +121,7 @@ function AccionDatos(props: {
     <div className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0">
         <p className="text-[15px] font-medium text-slate-800">{props.titulo}</p>
-        <p className="text-xs text-slate-500">{props.confirmando ? "No se puede deshacer. ¿Continuar?" : props.texto}</p>
+        <p className="text-xs text-slate-500">{props.texto}</p>
       </div>
       {props.confirmando ? (
         <div className="flex shrink-0 gap-1.5">
@@ -137,11 +140,12 @@ function AccionDatos(props: {
         <button
           type="button"
           onClick={props.onPedir}
-          className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition ${
+          disabled={props.deshabilitado}
+          className={`h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium transition disabled:opacity-40 ${
             props.peligro ? "border-rose-200 text-rose-600 hover:bg-rose-50" : "border-slate-200 text-slate-600 hover:bg-slate-50"
           }`}
         >
-          {props.peligro ? "Borrar" : "Restablecer"}
+          {props.boton}
         </button>
       )}
     </div>

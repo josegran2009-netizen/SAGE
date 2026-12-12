@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Clase, Dia, Vista } from "@/lib/tipos";
+import type { Clase, DatosClase, Dia, Maestro, Vista } from "@/lib/tipos";
 import { TODOS_LOS_DIAS } from "@/lib/tipos";
 import { diaDe, inicioDelDia, sumarDias } from "@/lib/fechas";
 import { useHorario } from "@/lib/useHorario";
+import { useSesion } from "@/lib/useSesion";
+import { mensajeDeError, supabase, supabaseConfigurado } from "@/lib/supabase";
 import { asignarTonos } from "@/lib/colores";
 import { usePWA } from "@/lib/usePWA";
 import Hoja from "./Hoja";
@@ -14,6 +16,8 @@ import VistaClases from "./VistaClases";
 import FormularioClase from "./FormularioClase";
 import DetalleClase from "./DetalleClase";
 import PanelAjustes from "./PanelAjustes";
+import PantallaAcceso from "./PantallaAcceso";
+import ElegirMaestro from "./ElegirMaestro";
 import { IconoAjustes, IconoHoy, IconoInstalar, IconoLista, IconoMas, IconoSemana, Logo } from "./Iconos";
 
 type EstadoHoja =
@@ -44,10 +48,42 @@ function fechaInicial(ahora: Date, dias: Dia[]): Date {
   return inicioDelDia(ahora);
 }
 
+/** Decide qué pantalla mostrar: acceso, elegir maestro u horario. */
 export default function AppSage() {
-  const horario = useHorario();
-  const { clases, ajustes, listo } = horario;
+  const sesion = useSesion();
   const pwa = usePWA();
+
+  if (!supabaseConfigurado) return <FaltaConfiguracion />;
+  if (sesion.estado === "cargando") return <Cargando />;
+  if (sesion.estado === "sin-sesion") return <PantallaAcceso />;
+  if (sesion.estado === "elegir-maestro" || !sesion.maestro)
+    return <ElegirMaestro correo={sesion.correo} onListo={sesion.actualizarMaestro} onCerrarSesion={sesion.cerrarSesion} />;
+
+  return (
+    <Horario
+      key={sesion.maestro.id}
+      maestro={sesion.maestro}
+      correo={sesion.correo}
+      soloLectura={sesion.soloLectura}
+      pwa={pwa}
+      onCerrarSesion={sesion.cerrarSesion}
+      onCambiarMaestro={sesion.actualizarMaestro}
+    />
+  );
+}
+
+interface PropsHorario {
+  maestro: Maestro;
+  correo: string;
+  soloLectura: boolean;
+  pwa: ReturnType<typeof usePWA>;
+  onCerrarSesion: () => void;
+  onCambiarMaestro: (m: Maestro | null) => void;
+}
+
+function Horario({ maestro, correo, soloLectura, pwa, onCerrarSesion, onCambiarMaestro }: PropsHorario) {
+  const horario = useHorario(maestro.id);
+  const { clases, ajustes, listo, sinConexion } = horario;
 
   const [ahora, setAhora] = useState<Date | null>(null);
   const [vista, setVista] = useState<Vista>("hoy");
@@ -103,17 +139,42 @@ export default function AppSage() {
   const cerrarHoja = useCallback(() => setHoja(null), []);
   const irHoy = useCallback(() => ahora && setFecha(fechaInicial(ahora, dias)), [ahora, dias]);
 
-  function guardarClase(c: Clase) {
-    const existia = clases.some((x) => x.id === c.id);
-    horario.guardar(c);
+  async function guardarClase(datos: DatosClase, id?: string): Promise<string | null> {
+    if (soloLectura) return "Sin conexión. Para guardar cambios necesitas internet.";
+    const problema = await horario.guardar(datos, id);
+    if (problema) return problema;
     setHoja(null);
-    setAviso({ texto: existia ? "Cambios guardados" : "Clase agregada" });
+    setAviso({ texto: id ? "Cambios guardados" : "Clase agregada" });
+    return null;
   }
 
-  function eliminarClase(c: Clase) {
-    horario.eliminar(c.id);
+  async function eliminarClase(c: Clase) {
+    const problema = soloLectura ? "Sin conexión. Para eliminar clases necesitas internet." : await horario.eliminar(c.id);
+    if (problema) {
+      setAviso({ texto: problema });
+      return;
+    }
     setHoja(null);
-    setAviso({ texto: `${c.materia} (${c.grupo}) eliminada`, accion: { etiqueta: "Deshacer", hacer: () => horario.guardar(c) } });
+    setAviso({
+      texto: `${c.materia} (${c.grupo}) eliminada`,
+      accion: {
+        etiqueta: "Deshacer",
+        hacer: async () => {
+          const error = await horario.restaurar(c);
+          if (error) setAviso({ texto: error });
+        },
+      },
+    });
+  }
+
+  async function noSoyYo() {
+    const { error } = await supabase.rpc("desligar_mi_maestro");
+    if (error) {
+      setAviso({ texto: mensajeDeError(error) });
+      return;
+    }
+    setHoja(null);
+    onCambiarMaestro(null);
   }
 
   async function instalar() {
@@ -155,6 +216,11 @@ export default function AppSage() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1.5">
+            {(sinConexion || soloLectura) && (
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-amber-50 px-2.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200">
+                <span className="size-1.5 rounded-full bg-amber-500" /> Sin conexión
+              </span>
+            )}
             {pwa.puedeInstalar && (
               <button
                 type="button"
@@ -198,7 +264,7 @@ export default function AppSage() {
             ahora={ahora}
             fecha={fecha}
             dias={dias}
-            nombre={ajustes.nombre}
+            nombre={maestro.nombre.split(/\s+/)[0] ?? ""}
             onCambiarFecha={setFecha}
             onHoy={irHoy}
             onAbrir={(c) => setHoja({ tipo: "detalle", clase: c })}
@@ -227,7 +293,6 @@ export default function AppSage() {
             onAgregar={() => setHoja({ tipo: "formulario", dia: diaFecha })}
             onEditar={(c) => setHoja({ tipo: "formulario", clase: c })}
             onEliminar={eliminarClase}
-            onCargarEjemplo={horario.restablecerEjemplo}
           />
         )}
       </main>
@@ -298,7 +363,7 @@ export default function AppSage() {
             diaInicial={hoja.dia}
             clases={clases}
             dias={dias}
-            onGuardar={guardarClase}
+            onGuardar={(datos) => guardarClase(datos, hoja.clase?.id)}
             onCancelar={cerrarHoja}
           />
         </Hoja>
@@ -306,22 +371,37 @@ export default function AppSage() {
       {hoja?.tipo === "ajustes" && (
         <Hoja titulo="Ajustes" onCerrar={cerrarHoja}>
           <PanelAjustes
+            nombre={maestro.nombre}
+            correo={correo}
             ajustes={ajustes}
             onCambiar={horario.setAjustes}
             puedeInstalar={pwa.puedeInstalar}
             instalada={pwa.instalada}
             onInstalar={instalar}
-            onRestablecer={() => {
-              horario.restablecerEjemplo();
-              setAviso({ texto: "Horario de ejemplo restablecido" });
-            }}
-            onBorrarTodo={() => {
-              horario.borrarTodo();
-              setAviso({ texto: "Se borraron todas las clases" });
-            }}
+            onCerrarSesion={onCerrarSesion}
+            onNoSoyYo={noSoyYo}
+            soloLectura={soloLectura}
           />
         </Hoja>
       )}
+    </div>
+  );
+}
+
+function FaltaConfiguracion() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-white px-6">
+      <div className="max-w-sm text-center">
+        <div className="mx-auto mb-4 w-fit">
+          <Logo size={44} />
+        </div>
+        <h1 className="text-lg font-semibold text-slate-900">Falta conectar Supabase</h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-500">
+          Agrega <code className="rounded bg-slate-100 px-1">NEXT_PUBLIC_SUPABASE_URL</code> y{" "}
+          <code className="rounded bg-slate-100 px-1">NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> en el archivo <b>.env.local</b> (en tu computadora) o en
+          Vercel → Settings → Environment Variables, y vuelve a publicar.
+        </p>
+      </div>
     </div>
   );
 }

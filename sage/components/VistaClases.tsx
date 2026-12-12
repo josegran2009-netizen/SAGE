@@ -12,10 +12,9 @@ interface Props {
   onAgregar: () => void;
   onEditar: (c: Clase) => void;
   onEliminar: (c: Clase) => void;
-  onCargarEjemplo: () => void;
 }
 
-export default function VistaClases({ clases, dias, onAgregar, onEditar, onEliminar, onCargarEjemplo }: Props) {
+export default function VistaClases({ clases, dias, onAgregar, onEditar, onEliminar }: Props) {
   const totalMin = clases.reduce((s, c) => s + minutosDeClase(c), 0);
   const grupos = valoresUnicos(clases, "grupo");
   const materias = valoresUnicos(clases, "materia");
@@ -40,14 +39,11 @@ export default function VistaClases({ clases, dias, onAgregar, onEditar, onElimi
 
       {clases.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-200 px-6 py-12 text-center">
-          <p className="font-medium text-slate-700">Aún no hay clases</p>
-          <p className="mt-1 text-sm text-slate-500">Agrega tu primera clase o carga el horario de ejemplo para explorar.</p>
+          <p className="font-medium text-slate-700">Aún no tienes clases</p>
+          <p className="mt-1 text-sm text-slate-500">Agrégalas tú o espera a que coordinación cargue tu horario.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onAgregar} className="h-10 rounded-full bg-acento-600 px-4 text-sm font-medium text-white transition hover:bg-acento-700">
               Agregar clase
-            </button>
-            <button type="button" onClick={onCargarEjemplo} className="h-10 rounded-full border border-slate-200 px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50">
-              Cargar ejemplo
             </button>
           </div>
         </div>

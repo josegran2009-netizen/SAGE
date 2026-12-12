@@ -3,6 +3,7 @@ export type Dia = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface Clase {
   id: string;
+  maestroId: string;
   materia: string;
   grupo: string;
   dia: Dia;
@@ -13,8 +14,16 @@ export interface Clase {
   salon: string;
 }
 
-export interface Ajustes {
+/** Datos de una clase antes de guardarla (sin id ni maestro). */
+export type DatosClase = Omit<Clase, "id" | "maestroId">;
+
+export interface Maestro {
+  id: string;
   nombre: string;
+  usuarioId: string | null;
+}
+
+export interface Ajustes {
   mostrarSabado: boolean;
 }
 
